@@ -242,3 +242,6 @@ The Editor and launchers carry a new splash screen and product logo for the 26.1
 
 o3de-extras#1101
 The MachineLearning Gem builds again: its Script Canvas nodes are registered the way engines since 24.09 expect, which fixes #1063.
+
+o3de#20252
+The Scene Pipeline mesh optimizer no longer reads freed memory when a mesh group adds nodes to the scene graph, a use-after-free found with AddressSanitizer on AssetBuilder jobs that crashed FBX imports (fixes the long-standing #14016).

@@ -1,6 +1,6 @@
 {
   "metadata": {
-    "generated_at": "2026-10-21T09:46:55.704873+00:00",
+    "generated_at": "2026-10-31T19:40:11.328853+00:00",
     "from_ref": "2605.0",
     "to_ref": "upstream/stabilization/26100",
     "repos": [
@@ -12,11 +12,11 @@
       "o3de/o3de-extras": "/home/nschuetz/PROJECTS/o3de-extras"
     },
     "schema_version": 9,
-    "tool_version": "0.16.2-beta",
-    "pr_count": 290,
+    "tool_version": "0.16.3-beta",
+    "pr_count": 294,
     "categorization_summary": {
-      "label": 172,
-      "heuristic_files": 96,
+      "label": 175,
+      "heuristic_files": 97,
       "heuristic_title": 8,
       "uncategorized": 1,
       "manual_override": 2,
@@ -50,10 +50,10 @@
     },
     "reused_from_cache": {
       "per_repo": {
-        "o3de/o3de": 142,
-        "o3de/o3de-extras": 9
+        "o3de/o3de": 145,
+        "o3de/o3de-extras": 10
       },
-      "total": 151,
+      "total": 155,
       "policy": "label-categorised PRs only; all others re-fetched"
     },
     "linked_from_commits": {
@@ -142,7 +142,7 @@
     },
     "effective_window": {
       "start": "2025-07-29T11:12:47-07:00",
-      "end": "2026-10-21T09:46:55.704873+00:00"
+      "end": "2026-10-31T19:40:11.328853+00:00"
     },
     "readability": {
       "narrative": {
@@ -152,12 +152,12 @@
         "sentences": 63
       },
       "full_list": {
-        "grade": 11.5,
-        "ease": 48.5,
-        "words": 5177,
-        "sentences": 255
+        "grade": 11.7,
+        "ease": 47.9,
+        "words": 5345,
+        "sentences": 259
       },
-      "tool_version": "0.16.2-beta"
+      "tool_version": "0.16.3-beta"
     }
   },
   "pull_requests": [
@@ -8900,6 +8900,115 @@
       "flags": [],
       "release_machinery": false,
       "manual_override_description": "The Editor and launchers carry a new splash screen and product logo for the 26.10.0 release.",
+      "manual_override_exclude": null
+    },
+    {
+      "files_truncated": false,
+      "number": 20240,
+      "repo": "o3de/o3de",
+      "title": "Keep editable Python installs on writable installed engines",
+      "body": "## What does this PR do?\n\nFixes #20239. On installed engines, `LYPython.cmake` now installs engine Python packages as a copy only when the package folder is read-only. Writable installs (bootstrapper, deb, zip) keep the editable install, as in 26.05, so the Project Manager finds the engine again after a project is built. Read-only installs (RPM) keep the #19752 behavior.\n\n## How was this PR tested?\n\n- Clean 26.10 installs on Windows 11 (bootstrapper) and Ubuntu 24.04 (deb) with this change: created and configured a project, restarted the Project Manager, and it started normally with the editable installs kept.\n- Confirmed the write check detects a read-only folder on Windows and Linux.\n",
+      "url": "https://github.com/o3de/o3de/pull/20240",
+      "author": "amzn-changml",
+      "merged_at": "2026-10-26T22:13:01Z",
+      "labels": [],
+      "files": [
+        "cmake/LYPython.cmake"
+      ],
+      "sig_category": "sig/build",
+      "categorization_source": "heuristic_files",
+      "description": "Installed engines keep the editable install of the engine Python packages when the package folder is writable (bootstrapper, deb and zip installs), so the Project Manager still finds the engine after a project is configured; read-only installs such as the RPM keep the copied package.",
+      "flags": [],
+      "release_machinery": false,
+      "manual_override_sig": null,
+      "manual_override_description": "Installed engines keep the editable install of the engine Python packages when the package folder is writable (bootstrapper, deb and zip installs), so the Project Manager still finds the engine after a project is configured; read-only installs such as the RPM keep the copied package.",
+      "manual_override_exclude": null
+    },
+    {
+      "files_truncated": false,
+      "number": 20248,
+      "repo": "o3de/o3de",
+      "title": "(Additional Fix) DPE: rebuild multi-edit views after a multi-select - #20245",
+      "body": "## What does this PR do?\r\n\r\nThis is an additional fix on top of @nickschuetz 's https://github.com/o3de/o3de/pull/20245\r\n\r\nNote that this consists of 2 commits - @nickschuetz  original commit, plus my changes.  You can view them individually in the Files Changed tab by selecting them.  The first commit should be identical to the above pull.\r\n\r\nAdditional changes:\r\n\r\n* fixes - could not compile the tests for the shader compiler due to compile errors\r\n* Found a use-after-free error, where the pointers to components were stale.   I found that the pointers to components did not need to be maintained, instead, we could keep the ID's of the entities and components.\r\n\r\n* Changed the vector of raw pointers to components to instead, vector of pair of entity ID and component ID.\r\n* Changed the interface to return that vector of pairs.\r\n* Added an interface to explicitly resolve the pairs to actual component pointers.\r\n* Updated callers as appropriate.  Most of them turn out to only need the IDs anyway.\r\n\r\n\r\n### Original PR comment from @nickschuetz \r\n\r\nAddresses #20241. Since #19947, `DocumentAdapter::NotifyResetDocument()` returns early unless a reset was queued. `RowAggregateAdapter::AddAdapter()` / `ClearAdapters()` and `RowFilterAdapter::HandleReset()` call it directly, so the multi-edit adapter chain is never rebuilt and every selection after a multi-select shows component headers with no properties.\r\n\r\nThis moves the \"only if queued\" check into `ExecuteQueuedReset()`, so a direct `NotifyResetDocument()` resets again as in 26.05, and has `AddAdapter()` run the source adapter's queued reset before reading its contents. Cause and approach from @GaianHelmers (Genome Studios).\r\n\r\n## How was this PR tested?\r\n\r\nI tested this by turning on Address Sanitizer on Windows, and doing a *lot* of prefab and edit operations.  The most fragile path is to do with prefab - so opening, closing, detaching, undoing detach, undo redo, etc.  I was able to find the use-after-free error very quickly by doing this.  After this change, I was no longer able to find a crash after running the same kind of churn, repeatedly.\r\n\r\n### Original PR comment on testing by @nickschuetz \r\n\r\n- Linux (Fedora 44), libAzFramework built from stabilization/26100 bb8f04e2 with this change. A scripted 11-step selection sequence in the Editor (single, multi, single, triple, deselect): stock 6/11 steps correct, with this change 11/11, legacy inspector 11/11.\r\n- The same kind of sequence in the Editor on a real X11 display, plus entering and leaving game mode: no empty components, no Outliner flicker.\r\n- AzFramework.Tests and AzToolsFramework.Tests (filtered to DPE/property editor): same results with and without the change.\r\n- Not tested on Windows.\r\n\r\n",
+      "url": "https://github.com/o3de/o3de/pull/20248",
+      "author": "nick-l-o3de",
+      "merged_at": "2026-10-31T19:27:35Z",
+      "labels": [
+        "sig/core",
+        "need-sync/to-development",
+        "kind/crash"
+      ],
+      "files": [
+        "Code/Framework/AzFramework/AzFramework/DocumentPropertyEditor/AggregateAdapter.cpp",
+        "Code/Framework/AzFramework/AzFramework/DocumentPropertyEditor/DocumentAdapter.cpp",
+        "Code/Framework/AzToolsFramework/AzToolsFramework/UI/Prefab/PrefabIntegrationManager.cpp",
+        "Code/Framework/AzToolsFramework/AzToolsFramework/UI/PropertyEditor/ComponentEditor.cpp",
+        "Code/Framework/AzToolsFramework/AzToolsFramework/UI/PropertyEditor/ComponentEditor.hxx",
+        "Code/Framework/AzToolsFramework/AzToolsFramework/UI/PropertyEditor/EntityPropertyEditor.cpp",
+        "Code/Tools/ShaderCompiler/Source/AzslcMangling.h",
+        "Code/Tools/ShaderCompiler/Source/MetaUtils.h",
+        "Code/Tools/ShaderCompiler/Source/ReflectableEnums.h",
+        "Gems/LyShine/Code/Editor/Widgets/PropertiesWidget/PropertiesContainer.cpp"
+      ],
+      "sig_category": "sig/core",
+      "categorization_source": "label",
+      "description": "The Entity Inspector shows component properties again after a multi-select, where every later selection had shown empty component headers (#20241), and the Property Editor tracks components by entity and component ID instead of raw pointers, closing a use-after-free crash found with AddressSanitizer during prefab edits.",
+      "flags": [],
+      "release_machinery": false,
+      "manual_override_sig": null,
+      "manual_override_description": "The Entity Inspector shows component properties again after a multi-select, where every later selection had shown empty component headers (#20241), and the Property Editor tracks components by entity and component ID instead of raw pointers, closing a use-after-free crash found with AddressSanitizer during prefab edits.",
+      "manual_override_exclude": null
+    },
+    {
+      "files_truncated": false,
+      "number": 20252,
+      "repo": "o3de/o3de",
+      "title": "SceneProcessing: keep MeshOptimizer's node path valid while adding nodes",
+      "body": "## What does this PR do?\n\nAddresses #14016.\n\n`MeshOptimizerComponent::OptimizeMeshes()` kept `nodePath` as an `AZStd::string_view` into the scene graph's node-name storage. `graph.AddChild()` later in the same mesh-group loop (directly, or via `FindOrCreateCustomPropertyData()`) can grow that storage, so for the next mesh group the `AZStd::find(..., nodePath)` at line 390 read freed memory. This keeps an owning `AZStd::string` copy of the path instead (one line).\n\n## How was this PR tested?\n\nAssetBuilder debug jobs (`--task=debug`) on an ASan debug build, Fedora 44, clang 22:\n\n| Files | Before | After |\n|---|---|---|\n| 9 AutomatedTesting FBX files, plus 2 repeats | 11 of 11 abort with heap-use-after-free at `MeshOptimizerComponent.cpp:390` | 11 of 11 succeed, 0 ASan reports |\n\n`Gem/Sponza/Assets/objects/sphere.fbx` after the fix: exit code 0, 18 products. Tested on stabilization/26100 (`bb8f04e2` plus the #20248 DPE commits, which don't touch scene code); `MeshOptimizerComponent.cpp` is identical on development. Not tested on Windows.\n\nAlso run in a normal (non-ASan) profile build, through `AssetProcessorBatch` on a project made from the default project template: the same 9 files (2 to 4 mesh groups each) give byte-identical products with and without the fix, apart from the `.procprefab` files, which differ between any two runs. That build also had the EMotionFX end-keyframe fix.\n\nTargets stabilization/26100 for 26.10. `MeshOptimizerComponent.cpp` is identical on development, so the usual stabilization merge-back carries it there.\n",
+      "url": "https://github.com/o3de/o3de/pull/20252",
+      "author": "nickschuetz",
+      "merged_at": "2026-10-30T17:44:02Z",
+      "labels": [
+        "sig/content",
+        "need-sync/to-development",
+        "kind/crash"
+      ],
+      "files": [
+        "Gems/SceneProcessing/Code/Source/Generation/Components/MeshOptimizer/MeshOptimizerComponent.cpp"
+      ],
+      "sig_category": "sig/content",
+      "categorization_source": "label",
+      "description": "The Scene Pipeline mesh optimizer no longer reads freed memory when a mesh group adds nodes to the scene graph, a use-after-free found with AddressSanitizer on AssetBuilder jobs that crashed FBX imports (fixes the long-standing #14016).",
+      "flags": [],
+      "release_machinery": false,
+      "manual_override_sig": null,
+      "manual_override_description": "The Scene Pipeline mesh optimizer no longer reads freed memory when a mesh group adds nodes to the scene graph, a use-after-free found with AddressSanitizer on AssetBuilder jobs that crashed FBX imports (fixes the long-standing #14016).",
+      "manual_override_exclude": null
+    },
+    {
+      "files_truncated": false,
+      "number": 20254,
+      "repo": "o3de/o3de",
+      "title": "EMotionFX: copy the last key value before appending an end keyframe",
+      "body": "## What does this PR do?\n\nAddresses #20251. Replaces #20253 (same change, moved from development to stabilization/26100 for 26.10).\n\nThe `NonUniformMotionData::FixMissingEndKeyframes(KeyTrackType&, float)` helper called `keytrack.m_values.emplace_back(keytrack.m_values.back())`. When `emplace_back` reallocates, the reference to `back()` points into the freed buffer, so the new key was constructed from freed memory. This copies the value first.\n\n## How was this PR tested?\n\nAssetBuilder debug jobs (`--task=debug`) on an ASan debug build, Fedora 44, clang 22:\n\n| File | Before | After |\n|---|---|---|\n| `Objects/MorphTargets/morphAnimation.fbx` (AutomatedTesting) | 3 of 3 abort with heap-use-after-free in `FixMissingEndKeyframes` | 3 of 3 succeed, 0 ASan reports |\n\nAfter the fix the job exits with code 0 and writes the `.motion` and `.actor` products. The 10 other AutomatedTesting FBX files that export a motion ran without ASan reports before and after the fix, with identical product lists. Tested on stabilization/26100 (`bb8f04e2` plus the #20248 DPE commits, which don't touch animation code); `NonUniformMotionData.cpp` is identical on development. Not tested on Windows.\n\nAlso run in a normal (non-ASan) profile build, through `AssetProcessorBatch` on a project made from the default project template: all 12 `.motion` products, including `morphAnimation.motion`, are byte-identical with and without the fix. That build also had the MeshOptimizer fix from #20252.\n\nTargets stabilization/26100 for 26.10. `NonUniformMotionData.cpp` is identical on development, so the usual stabilization merge-back carries it there.\n",
+      "url": "https://github.com/o3de/o3de/pull/20254",
+      "author": "nickschuetz",
+      "merged_at": "2026-10-30T17:44:40Z",
+      "labels": [
+        "kind/bug",
+        "sig/simulation",
+        "need-sync/to-development"
+      ],
+      "files": [
+        "Gems/EMotionFX/Code/EMotionFX/Source/MotionData/NonUniformMotionData.cpp"
+      ],
+      "sig_category": "sig/simulation",
+      "categorization_source": "label",
+      "description": "EMotionFX copies the last key value before appending an end keyframe, so motion import no longer reads freed memory when the key array reallocates, a use-after-free found with AddressSanitizer on AssetBuilder jobs (fixes #20251).",
+      "flags": [],
+      "release_machinery": false,
+      "manual_override_sig": null,
+      "manual_override_description": "EMotionFX copies the last key value before appending an end keyframe, so motion import no longer reads freed memory when the key array reallocates, a use-after-free found with AddressSanitizer on AssetBuilder jobs (fixes #20251).",
       "manual_override_exclude": null
     },
     {

@@ -110,3 +110,6 @@ The ROS 2 project template no longer enables unused automoc and autorcc.
 
 o3de-extras#1087
 Fixed a wrong AZ::IO::Path construction in the Robot Importer's asset lookup that could produce a bad lookup key.
+
+o3de#20248
+The Entity Inspector shows component properties again after a multi-select, where every later selection had shown empty component headers (#20241), and the Property Editor tracks components by entity and component ID instead of raw pointers, closing a use-after-free crash found with AddressSanitizer during prefab edits.

@@ -122,3 +122,6 @@ The Robot Importer shows a warning banner when the project registry settings dif
 
 o3de-extras#1100
 The SimulationInterfaces editor tests build their spawnable in memory, so the test target no longer runs AssetProcessorBatch or pulls the engine builders into CI, and the TestSimulationEntity prefab that shipped with the Gem is removed.
+
+o3de#20254
+EMotionFX copies the last key value before appending an end keyframe, so motion import no longer reads freed memory when the key array reallocates, a use-after-free found with AddressSanitizer on AssetBuilder jobs (fixes #20251).

@@ -1,6 +1,6 @@
 # SIG placement review for 26.10.0
 
-87 of 244 entries in the report were placed under a SIG by a guess rather than by a `sig/*` label on the pull request. Measured against labelled pull requests, roughly three guesses in four agree with the label, so some of these are under the wrong heading.
+88 of 248 entries in the report were placed under a SIG by a guess rather than by a `sig/*` label on the pull request. Measured against labelled pull requests, roughly three guesses in four agree with the label, so some of these are under the wrong heading.
 
 To correct one, either:
 
@@ -43,7 +43,7 @@ The evidence is thin: a tie, a title keyword with no file to back it, a winner t
 | [o3de-extras#1085](https://github.com/o3de/o3de-extras/pull/1085) | Refactor of RobotImporter asset detection and copying - deduplication across diffrent import method. | SIG-Simulation | title keyword only ("robot"); no changed file is owned by a SIG |
 | [o3de-extras#1088](https://github.com/o3de/o3de-extras/pull/1088) | Add inertia tensor extraction to AddToArticulationConfig | SIG-Simulation | title keyword only ("articulation"); no changed file is owned by a SIG |
 
-## Placed by file ownership (64)
+## Placed by file ownership (65)
 
 One SIG clearly owns most of the changed files. Usually right; wrong when the change belongs to a different SIG than the code it touches, such as a build fix inside editor code.
 
@@ -61,6 +61,7 @@ One SIG clearly owns most of the changed files. Usually right; wrong when the ch
 | [o3de#19967](https://github.com/o3de/o3de/pull/19967) | Update 3P version and SHA256 hash for DirectXShaderCompilerDxc-1.8.2505.1 | SIG-Build | file map: 1 of 1 files |
 | [o3de#19997](https://github.com/o3de/o3de/pull/19997) | Update 3P version and SHA256 hash for freetype-2.11.1 | SIG-Build | file map: 1 of 1 files |
 | [o3de#20135](https://github.com/o3de/o3de/pull/20135) | Update lfs, package, and AR package urls | SIG-Build | file map: 6 of 7 files |
+| [o3de#20240](https://github.com/o3de/o3de/pull/20240) | Keep editable Python installs on writable installed engines | SIG-Build | file map: 1 of 1 files |
 | [o3de#19429](https://github.com/o3de/o3de/pull/19429) | Fix incorrect flag check in Assimp scene importing | SIG-Content | file map: 1 of 1 files |
 | [o3de#19590](https://github.com/o3de/o3de/pull/19590) | \[LUA Editor\] Prevent wrong settings being applied when canceling | SIG-Content | file map: 3 of 3 files |
 | [o3de#19605](https://github.com/o3de/o3de/pull/19605) | \[Editor\] Fix pick (translate, rotate, scale) objects which are far way from origin | SIG-Content | file map: 1 of 1 files |
