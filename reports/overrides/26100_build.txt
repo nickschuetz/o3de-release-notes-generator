@@ -146,3 +146,6 @@ repo.json points every Gem released since 2409.0 at its engine release tag inste
 
 o3de#20240
 Installed engines keep the editable install of the engine Python packages when the package folder is writable (bootstrapper, deb and zip installs), so the Project Manager still finds the engine after a project is configured; read-only installs such as the RPM keep the copied package.
+
+o3de#20306
+The engine builds with the Visual Studio 2026 toolchain (MSVC 19.52): a warning in InstanceDataHierarchy that only Clang used to raise is handled on every compiler, a redundant using declaration that crashed the MSVC build of the shader compiler is removed, and the pybind11 package is updated.

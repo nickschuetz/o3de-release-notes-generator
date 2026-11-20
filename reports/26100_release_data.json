@@ -1,6 +1,6 @@
 {
   "metadata": {
-    "generated_at": "2026-10-31T19:40:11.328853+00:00",
+    "generated_at": "2026-11-20T18:35:08.741811+00:00",
     "from_ref": "2605.0",
     "to_ref": "upstream/stabilization/26100",
     "repos": [
@@ -13,9 +13,9 @@
     },
     "schema_version": 9,
     "tool_version": "0.16.3-beta",
-    "pr_count": 294,
+    "pr_count": 296,
     "categorization_summary": {
-      "label": 175,
+      "label": 177,
       "heuristic_files": 97,
       "heuristic_title": 8,
       "uncategorized": 1,
@@ -25,7 +25,7 @@
     "release_machinery_count": 2,
     "file_list_truncated": {
       "page_size": 100,
-      "count": 13,
+      "count": 14,
       "prs": [
         "o3de/o3de#19109",
         "o3de/o3de#19361",
@@ -39,7 +39,8 @@
         "o3de/o3de#19951",
         "o3de/o3de#19984",
         "o3de/o3de#20018",
-        "o3de/o3de#20123"
+        "o3de/o3de#20123",
+        "o3de/o3de-extras#1111"
       ],
       "categorized_from_partial_files": [
         "o3de/o3de#19571",
@@ -50,19 +51,22 @@
     },
     "reused_from_cache": {
       "per_repo": {
-        "o3de/o3de": 145,
+        "o3de/o3de": 146,
         "o3de/o3de-extras": 10
       },
-      "total": 155,
+      "total": 156,
       "policy": "label-categorised PRs only; all others re-fetched"
     },
     "linked_from_commits": {
       "per_repo": {
         "o3de/o3de": {
           "19567": "6c5a96d10fd2fba56dc88edcd08aa76b7d1c8885"
+        },
+        "o3de/o3de-extras": {
+          "1111": "066ea351e71b7a0e84ec2c606e9a6f25b3859027"
         }
       },
-      "total": 1,
+      "total": 2,
       "source": "GitHub: pull requests associated with merge commits that name none"
     },
     "recovered_from_containers": {
@@ -142,7 +146,7 @@
     },
     "effective_window": {
       "start": "2025-07-29T11:12:47-07:00",
-      "end": "2026-10-31T19:40:11.328853+00:00"
+      "end": "2026-11-20T18:35:08.741811+00:00"
     },
     "readability": {
       "narrative": {
@@ -153,9 +157,9 @@
       },
       "full_list": {
         "grade": 11.7,
-        "ease": 47.9,
-        "words": 5345,
-        "sentences": 259
+        "ease": 47.8,
+        "words": 5394,
+        "sentences": 260
       },
       "tool_version": "0.16.3-beta"
     }
@@ -9013,6 +9017,34 @@
     },
     {
       "files_truncated": false,
+      "number": 20306,
+      "repo": "o3de/o3de",
+      "title": "Fixes VS2026 compile errors with 19.52.37029.0",
+      "body": "\r\n## What does this PR do?\r\n\r\nFixes several compiler issues caused by the recent update of MSVC to 19.52.37029.0 (AKA 14.52)\r\n\r\nInstanceDataHierarchy.h - new warning appears that was previously clang only.  Now it applies to all.  For max compat, I made it only use the else clause if we are on this new version and above\r\n\r\nAzslcKindInfo.h - Internal compiler error.  (ICE!)  The extra declaration of `using` was unnecessary.  Removing it resolved the ICE.  This is concerning - it doesn't seem to be that complicated of a situation.\r\n\r\nBuiltInPackages_windows.cmake - Fixes compile issues with the pybind11 package.  I had to rev this package.  See the associated package in https://github.com/o3de/3p-package-source/pull/413\r\n\r\nDO NOT COMMIT until the package is ready in the package production server!  If you want to test this, use the dev package server, eg.\r\n```cmd\r\nset LY_PACKAGE_SERVER_URLS=https://prod.packages.o3debinaries.org;https://dev.packages.o3debinaries.org\r\n```\r\n\r\n(On bash, use colon instead of ; to separate URLs)\r\n\r\n## How was this PR tested?\r\n\r\nBuilt from scratch, made installer version, used that installer to build and run MultiplayerSample project.\r\n\r\n<img width=\"772\" height=\"305\" alt=\"Screenshot 2026-11-17 194051\" src=\"https://github.com/user-attachments/assets/8ffe13d9-0256-422f-95d5-1adc1e0947ad\" />\r\n",
+      "url": "https://github.com/o3de/o3de/pull/20306",
+      "author": "nick-l-o3de",
+      "merged_at": "2026-11-18T13:14:30Z",
+      "labels": [
+        "sig/build",
+        "sig/release",
+        "need-sync/to-development"
+      ],
+      "files": [
+        "Code/Framework/AzToolsFramework/AzToolsFramework/UI/PropertyEditor/InstanceDataHierarchy.h",
+        "Code/Tools/ShaderCompiler/Source/AzslcKindInfo.h",
+        "cmake/3rdParty/Platform/Windows/BuiltInPackages_windows.cmake"
+      ],
+      "sig_category": "sig/build",
+      "categorization_source": "label",
+      "description": "The engine builds with the Visual Studio 2026 toolchain (MSVC 19.52): a warning in InstanceDataHierarchy that only Clang used to raise is handled on every compiler, a redundant using declaration that crashed the MSVC build of the shader compiler is removed, and the pybind11 package is updated.",
+      "flags": [],
+      "release_machinery": false,
+      "manual_override_sig": null,
+      "manual_override_description": "The engine builds with the Visual Studio 2026 toolchain (MSVC 19.52): a warning in InstanceDataHierarchy that only Clang used to raise is handled on every compiler, a redundant using declaration that crashed the MSVC build of the shader compiler is removed, and the pybind11 package is updated.",
+      "manual_override_exclude": null
+    },
+    {
+      "files_truncated": false,
       "number": 1024,
       "repo": "o3de/o3de-extras",
       "title": "Bump libsdformat 13.5.0->16.0.1",
@@ -10578,6 +10610,132 @@
       "manual_override_sig": null,
       "manual_override_description": "repo.json points every Gem released since 2409.0 at its engine release tag instead of the 2.0 placeholder, so o3de download validates them, and the Gems changed for 2610 get new versions (ROS2 4.4.0, ROS2RobotImporter 2.0.0, AzQtComponentsForPython 2.0.0 and others).",
       "manual_override_exclude": null
+    },
+    {
+      "files_truncated": true,
+      "number": 1111,
+      "repo": "o3de/o3de-extras",
+      "title": "[RELEASE DAY] Merge stabilization 26100 to main",
+      "body": "## What does this PR do?\r\n\r\nThis PR merges `stabilization/26100` into `main` for the 2610.0 release.\r\n\r\nAfter the merge, `main` has exactly the same content as `stabilization/26100`, so this can be verified automatically.\r\n\r\n**REVIEWERS**\r\nYou don't need to check every change. You only need to confirm that this branch is identical to `stabilization/26100`. GitHub's \"compare branches\" view shows this: it should report `0 files changed`.\r\n\r\nThis link https://github.com/o3de/o3de-extras/compare/stabilization/26100...RobotecAI:o3de-extras:jh/release_26100 compares the files in this branch with the official `o3de-extras/stabilization/26100`. It should show many commits but 0 files changed, which means the content is byte-for-byte identical.\r\n\r\nPlease verify:\r\n1. The top of this PR (just under the title) says it merges into `o3de:main`, not another branch.\r\n2. The link above shows \"Files changed 0\".\r\n3. The link above compares the branch of this PR (`RobotecAI:jh/release_26100`, shown under the title) with the official stabilization branch (`o3de:stabilization/26100`).\r\n\r\n## How was this PR tested?\r\n\r\nNo separate testing. This relies on AR, and on the content being identical to `stabilization/26100`, which has already been tested.\r\n\r\n",
+      "url": "https://github.com/o3de/o3de-extras/pull/1111",
+      "author": "jhanca-robotecai",
+      "merged_at": "2026-11-20T17:37:28Z",
+      "labels": [
+        "sig/simulation"
+      ],
+      "files": [
+        ".github/workflows/simulation-gems-pr.yml",
+        "Gems/AzQtComponentsForPython/Code/CMakeLists.txt",
+        "Gems/AzQtComponentsForPython/Code/Platform/Linux/PAL_linux.cmake",
+        "Gems/AzQtComponentsForPython/Code/Platform/Mac/PAL_mac.cmake",
+        "Gems/AzQtComponentsForPython/Code/Platform/Windows/PAL_windows.cmake",
+        "Gems/AzQtComponentsForPython/Code/bindings_azqtcomponents.h",
+        "Gems/AzQtComponentsForPython/Code/bindings_azqtcomponents.xml",
+        "Gems/AzQtComponentsForPython/Code/generated_files.cmake",
+        "Gems/AzQtComponentsForPython/gem.json",
+        "Gems/ExternalProfilers/TracyProfiler/gem.json",
+        "Gems/LevelGeoreferencing/Code/CMakeLists.txt",
+        "Gems/LevelGeoreferencing/gem.json",
+        "Gems/MachineLearning/Code/CMakeLists.txt",
+        "Gems/MachineLearning/Code/Include/MachineLearning/ILabeledTrainingData.h",
+        "Gems/MachineLearning/Code/Source/Algorithms/Training.h",
+        "Gems/MachineLearning/Code/Source/Assets/MnistDataLoader.cpp",
+        "Gems/MachineLearning/Code/Source/Assets/MnistDataLoader.h",
+        "Gems/MachineLearning/Code/Source/Assets/TrainingDataView.cpp",
+        "Gems/MachineLearning/Code/Source/Components/MultilayerPerceptronComponent.cpp",
+        "Gems/MachineLearning/Code/Source/Debug/MachineLearningDebugSystemComponent.cpp",
+        "Gems/MachineLearning/Code/Source/Debug/MachineLearningDebugTrainingWindow.cpp",
+        "Gems/MachineLearning/Code/Source/MachineLearningSystemComponent.cpp",
+        "Gems/MachineLearning/Code/Source/Models/Layer.cpp",
+        "Gems/MachineLearning/Code/Source/Models/MultilayerPerceptron.cpp",
+        "Gems/MachineLearning/Code/Source/Nodes/LoadTrainingData.cpp",
+        "Gems/MachineLearning/Code/Source/Tools/MultilayerPerceptronEditorComponent.cpp",
+        "Gems/MachineLearning/Code/scriptcanvas_autogen_files.cmake",
+        "Gems/MachineLearning/gem.json",
+        "Gems/ROS2/Code/CMakeLists.txt",
+        "Gems/ROS2/Code/Include/ROS2/Communication/QoS.h",
+        "Gems/ROS2/gem.json",
+        "Gems/ROS2Controllers/Code/CMakeLists.txt",
+        "Gems/ROS2Controllers/Code/Tests/WheelOdometrySensorConfigurationSerializationTest.cpp",
+        "Gems/ROS2Controllers/gem.json",
+        "Gems/ROS2RobotImporter/Code/CMakeLists.txt",
+        "Gems/ROS2RobotImporter/Code/Include/ROS2RobotImporter/ROS2RobotImporterBus.h",
+        "Gems/ROS2RobotImporter/Code/Include/ROS2RobotImporter/SDFormatModelPluginImporterHook.h",
+        "Gems/ROS2RobotImporter/Code/Include/ROS2RobotImporter/SDFormatSensorImporterHook.h",
+        "Gems/ROS2RobotImporter/Code/Platform/Linux/PAL_linux.cmake",
+        "Gems/ROS2RobotImporter/Code/Source/Clients/ROS2RobotImporterSystemComponent.h",
+        "Gems/ROS2RobotImporter/Code/Source/RobotImporter/Assets/AssetImporter.cpp",
+        "Gems/ROS2RobotImporter/Code/Source/RobotImporter/Assets/AssetImporter.h",
+        "Gems/ROS2RobotImporter/Code/Source/RobotImporter/Assets/AssetLookup.cpp",
+        "Gems/ROS2RobotImporter/Code/Source/RobotImporter/Assets/AssetLookup.h",
+        "Gems/ROS2RobotImporter/Code/Source/RobotImporter/Assets/AssetPathResolver.cpp",
+        "Gems/ROS2RobotImporter/Code/Source/RobotImporter/Assets/AssetPathResolver.h",
+        "Gems/ROS2RobotImporter/Code/Source/RobotImporter/Assets/AssetTypes.h",
+        "Gems/ROS2RobotImporter/Code/Source/RobotImporter/Assets/SceneManifestBuilder.cpp",
+        "Gems/ROS2RobotImporter/Code/Source/RobotImporter/Assets/SceneManifestBuilder.h",
+        "Gems/ROS2RobotImporter/Code/Source/RobotImporter/Building/Makers/ArticulationsMaker.cpp",
+        "Gems/ROS2RobotImporter/Code/Source/RobotImporter/Building/Makers/ArticulationsMaker.h",
+        "Gems/ROS2RobotImporter/Code/Source/RobotImporter/Building/Makers/CollidersMaker.cpp",
+        "Gems/ROS2RobotImporter/Code/Source/RobotImporter/Building/Makers/CollidersMaker.h",
+        "Gems/ROS2RobotImporter/Code/Source/RobotImporter/Building/Makers/InertialsMaker.cpp",
+        "Gems/ROS2RobotImporter/Code/Source/RobotImporter/Building/Makers/InertialsMaker.h",
+        "Gems/ROS2RobotImporter/Code/Source/RobotImporter/Building/Makers/JointsMaker.cpp",
+        "Gems/ROS2RobotImporter/Code/Source/RobotImporter/Building/Makers/JointsMaker.h",
+        "Gems/ROS2RobotImporter/Code/Source/RobotImporter/Building/Makers/RobotControlMaker.cpp",
+        "Gems/ROS2RobotImporter/Code/Source/RobotImporter/Building/Makers/RobotControlMaker.h",
+        "Gems/ROS2RobotImporter/Code/Source/RobotImporter/Building/Makers/SensorsMaker.cpp",
+        "Gems/ROS2RobotImporter/Code/Source/RobotImporter/Building/Makers/SensorsMaker.h",
+        "Gems/ROS2RobotImporter/Code/Source/RobotImporter/Building/Makers/VisualsMaker.cpp",
+        "Gems/ROS2RobotImporter/Code/Source/RobotImporter/Building/Makers/VisualsMaker.h",
+        "Gems/ROS2RobotImporter/Code/Source/RobotImporter/Building/PrefabMakerUtils.cpp",
+        "Gems/ROS2RobotImporter/Code/Source/RobotImporter/Building/PrefabMakerUtils.h",
+        "Gems/ROS2RobotImporter/Code/Source/RobotImporter/Building/SdfPrefabMaker.cpp",
+        "Gems/ROS2RobotImporter/Code/Source/RobotImporter/Building/SdfPrefabMaker.h",
+        "Gems/ROS2RobotImporter/Code/Source/RobotImporter/ImportSessionId.h",
+        "Gems/ROS2RobotImporter/Code/Source/RobotImporter/Pages/CheckAssetPage.cpp",
+        "Gems/ROS2RobotImporter/Code/Source/RobotImporter/Pages/CheckAssetPage.h",
+        "Gems/ROS2RobotImporter/Code/Source/RobotImporter/Pages/FileSelectionPage.cpp",
+        "Gems/ROS2RobotImporter/Code/Source/RobotImporter/Pages/PrefabMakerPage.cpp",
+        "Gems/ROS2RobotImporter/Code/Source/RobotImporter/Pages/PrefabMakerPage.h",
+        "Gems/ROS2RobotImporter/Code/Source/RobotImporter/Pages/WarningBanner.cpp",
+        "Gems/ROS2RobotImporter/Code/Source/RobotImporter/Pages/WarningBanner.h",
+        "Gems/ROS2RobotImporter/Code/Source/RobotImporter/Pages/XacroParamsPage.h",
+        "Gems/ROS2RobotImporter/Code/Source/RobotImporter/Parsing/FixURDF/FixURDF.cpp",
+        "Gems/ROS2RobotImporter/Code/Source/RobotImporter/Parsing/FixURDF/FixURDF.h",
+        "Gems/ROS2RobotImporter/Code/Source/RobotImporter/Parsing/FixURDF/URDFModifications.h",
+        "Gems/ROS2RobotImporter/Code/Source/RobotImporter/Parsing/SdfParser.cpp",
+        "Gems/ROS2RobotImporter/Code/Source/RobotImporter/Parsing/SdfParser.h",
+        "Gems/ROS2RobotImporter/Code/Source/RobotImporter/Parsing/Xacro/XacroUtils.cpp",
+        "Gems/ROS2RobotImporter/Code/Source/RobotImporter/Parsing/Xacro/XacroUtils.h",
+        "Gems/ROS2RobotImporter/Code/Source/RobotImporter/Queries/SdfPluginUtils.cpp",
+        "Gems/ROS2RobotImporter/Code/Source/RobotImporter/Queries/SdfPluginUtils.h",
+        "Gems/ROS2RobotImporter/Code/Source/RobotImporter/Queries/SdfQueries.cpp",
+        "Gems/ROS2RobotImporter/Code/Source/RobotImporter/Queries/SdfQueries.h",
+        "Gems/ROS2RobotImporter/Code/Source/RobotImporter/Queries/SdfVisitors.cpp",
+        "Gems/ROS2RobotImporter/Code/Source/RobotImporter/Queries/SdfVisitors.h",
+        "Gems/ROS2RobotImporter/Code/Source/RobotImporter/ReferencedAssetsRequestBus.h",
+        "Gems/ROS2RobotImporter/Code/Source/RobotImporter/RobotImporterWidget.cpp",
+        "Gems/ROS2RobotImporter/Code/Source/RobotImporter/RobotImporterWidget.h",
+        "Gems/ROS2RobotImporter/Code/Source/RobotImporter/SDFormat/Hooks/ROS2JointStatePublisherModelHook.cpp",
+        "Gems/ROS2RobotImporter/Code/Source/RobotImporter/SDFormat/ROS2SDFormatHooksUtils.cpp",
+        "Gems/ROS2RobotImporter/Code/Source/RobotImporter/StatusAggregationRequestBus.h",
+        "Gems/ROS2RobotImporter/Code/Source/RobotImporter/Utils/DefaultSolverConfiguration.h",
+        "Gems/ROS2RobotImporter/Code/Source/RobotImporter/Utils/ErrorUtils.h",
+        "Gems/ROS2RobotImporter/Code/Source/RobotImporter/Utils/RobotImporterUtils.cpp",
+        "Gems/ROS2RobotImporter/Code/Source/RobotImporter/Utils/RobotImporterUtils.h",
+        "Gems/ROS2RobotImporter/Code/Source/RobotImporter/Utils/SourceAssetsStorage.cpp"
+      ],
+      "sig_category": "sig/simulation",
+      "categorization_source": "label",
+      "description": "This PR merges \\`stabilization/26100\\` into \\`main\\` for the 2610.0 release.",
+      "flags": [
+        "cherry-pick"
+      ],
+      "release_machinery": false,
+      "manual_override_sig": null,
+      "manual_override_description": null,
+      "manual_override_exclude": null,
+      "linked_from_commit": "066ea351e71b7a0e84ec2c606e9a6f25b3859027"
     }
   ]
 }

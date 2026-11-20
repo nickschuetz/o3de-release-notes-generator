@@ -109,6 +109,7 @@ Thank you to everyone who contributed code, reviews, issues, testing and discuss
 - Third-party packages and LFS objects are fetched from o3debinaries.org endpoints in place of the previous CloudFront URLs. [o3de#20135](https://github.com/o3de/o3de/pull/20135)
 - The Editor and launchers carry a new splash screen and product logo for the 26.10.0 release. [o3de#20211](https://github.com/o3de/o3de/pull/20211)
 - Installed engines keep the editable install of the engine Python packages when the package folder is writable (bootstrapper, deb and zip installs), so the Project Manager still finds the engine after a project is configured; read-only installs such as the RPM keep the copied package. [o3de#20240](https://github.com/o3de/o3de/pull/20240)
+- The engine builds with the Visual Studio 2026 toolchain (MSVC 19.52): a warning in InstanceDataHierarchy that only Clang used to raise is handled on every compiler, a redundant using declaration that crashed the MSVC build of the shader compiler is removed, and the pybind11 package is updated. [o3de#20306](https://github.com/o3de/o3de/pull/20306)
 
 ## SIG-Content
 - The MachineLearning Gem builds again: its Script Canvas nodes are registered the way engines since 24.09 expect, which fixes #1063. [o3de-extras#1101](https://github.com/o3de/o3de-extras/pull/1101)
