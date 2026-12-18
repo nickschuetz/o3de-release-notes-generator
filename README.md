@@ -416,6 +416,10 @@ Visit the [Get Started](https://docs.o3de.org/docs/welcome-guide/setup/) page to
 
 - ...
 
+# Breaking changes and upgrade notes
+
+- (only when a rendered PR carries `release-note-action-required`) ...
+
 # Full list of changes
 
 ## SIG-Build
@@ -483,6 +487,39 @@ The counts are mutually exclusive and sum to the total, so nothing can be
 dropped silently. **Read this line on every run.** A sudden jump in any excluded
 category means a heuristic has started over-matching; that is exactly how 57 real
 PRs went missing from the 26.05.0 notes undetected.
+
+A second line counts the release-note labels, so the label-use numbers reported
+during the cycle come from the tool rather than a hand search:
+
+```
+[INFO] o3de.release_notes: Release-note labels: release-note=4, release-note-action-required=1;
+       manual overrides=0; effective: highlight candidates=4, action required=1
+```
+
+It is followed by a WARNING naming any action-required PR that the filter chain
+left out of the report (a cherry-pick container, a duplicate, a manual exclude),
+because its upgrade notes are then not rendered anywhere.
+
+## Release-note labels
+
+o3de/o3de has two labels for release notes, and the generator honours both:
+
+| Label | Meaning | Effect in the output |
+|-------|---------|----------------------|
+| `release-note` | A SIG nominates the change for the Highlights. | `highlight_candidate: true`; the narrative prompt lists it as a requested call-out next to the model's own picks. |
+| `release-note-action-required` | The change needs an upgrade step from the reader. | `action_required: true`; a "Breaking changes and upgrade notes" section is emitted before the per-SIG list, one entry per PR with the body text found under a `Breaking Changes`, `Upgrade Notes` or `Migration` heading (markdown heading or bold line, case-insensitive), or a `<!-- TODO: upgrade steps -->` marker when the body has none. The PR also keeps its bullet in its SIG section. |
+
+Deciding which PRs deserve the labels stays with the SIGs. When a label is
+missing or wrong, set `manual_override_highlight` or
+`manual_override_action_required` to `true` or `false` in the JSON; `null`
+defers to the label. Repositories without the labels (o3de-extras has neither)
+produce the same report as before apart from the zero counts.
+
+Body text is taken as markdown, with HTML comments and image lines removed and
+tag-like `<` neutralised, and is capped at 4,000 characters with a visible
+marker. `--reuse-existing` serves label-categorised PRs from the previous
+report, labels included, so a `release-note` label added to an already
+SIG-labelled PR mid-cycle is seen on the next full run, not on a reuse run.
 
 ## Readability Line
 
@@ -559,8 +596,8 @@ The intermediate JSON is the primary data format. It can be edited by hand or co
       "o3de/o3de": "/home/user/PROJECTS/o3de",
       "o3de/o3de-extras": "/home/user/PROJECTS/o3de-extras"
     },
-    "schema_version": 9,
-    "tool_version": "0.16.3-beta",
+    "schema_version": 10,
+    "tool_version": "0.17.0-beta",
     "pr_count": 220,
     "categorization_summary": {
       "label": 131,
@@ -573,7 +610,7 @@ The intermediate JSON is the primary data format. It can be edited by hand or co
     "readability": {
       "narrative": {"grade": 9.3, "ease": 55.0, "words": 928, "sentences": 63},
       "full_list": {"grade": 11.4, "ease": 48.9, "words": 4965, "sentences": 248},
-      "tool_version": "0.16.3-beta"
+      "tool_version": "0.17.0-beta"
     },
     "merge_bases": {
       "o3de/o3de": {
@@ -626,9 +663,13 @@ The intermediate JSON is the primary data format. It can be edited by hand or co
       "description": "Fix for choppy mouse movement in FlyCameraInputComponent.",
       "flags": [],
       "release_machinery": false,
+      "highlight_candidate": false,
+      "action_required": false,
       "manual_override_sig": null,
       "manual_override_description": null,
-      "manual_override_exclude": null
+      "manual_override_exclude": null,
+      "manual_override_highlight": null,
+      "manual_override_action_required": null
     }
   ]
 }
@@ -645,6 +686,10 @@ The intermediate JSON is the primary data format. It can be edited by hand or co
 | `manual_override_sig` | Set this to reassign a PR to a different SIG. Preserved on re-runs. |
 | `manual_override_description` | Set this to override the auto-generated description. Preserved on re-runs. |
 | `manual_override_exclude` | Set this to a short reason to leave the PR out of the report. For pull requests that are not changes from the previous release, such as a fix for breakage another PR in the same window introduced. Counted in the reconciliation line as `manual_exclude=N`; `--include-manual-excludes` renders them. Preserved on re-runs. |
+| `highlight_candidate` | True when the PR carries the `release-note` label: a SIG nominated it for the Highlights. Offered to the narrative prompt as a requested call-out. Recomputed from the labels on every fetch. |
+| `action_required` | True when the PR carries the `release-note-action-required` label: the change needs an upgrade step. Rendered in the "Breaking changes and upgrade notes" section with the body text under its Breaking Changes / Upgrade Notes / Migration heading, or a `<!-- TODO: upgrade steps -->` marker. |
+| `manual_override_highlight` / `manual_override_action_required` | `true` or `false` to flag or unflag a PR by hand when the label is missing or wrong; `null` defers to the label. Both values are decisions, so `false` is preserved on re-runs just as `true` is. |
+| `metadata.release_note_labels` | How many PRs carry each label (`labelled`), what the report acts on after overrides (`effective`), and how many overrides moved a PR away from its label (`manual_overrides`). Present from schema 10. |
 | `metadata.merge_bases` | Per-repo `{sha, committer_date}` for the merge-base of `from_ref` and `to_ref`. Anchors the actual fork point. |
 | `metadata.effective_window` | `{start, end}` window the diff covers. `start` is the earliest merge-base committer-date across repos; `end` is `generated_at`. |
 | `metadata.release_machinery_count` | Number of PRs flagged `release_machinery: true` in this run. |
