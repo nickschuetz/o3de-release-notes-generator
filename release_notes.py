@@ -27,8 +27,12 @@ from typing import Any, cast
 LOG_FORMAT = '[%(levelname)s] %(name)s: %(message)s'
 logger = logging.getLogger('o3de.release_notes')
 
-__version__ = '0.16.3-beta'
+__version__ = '0.17.0-beta'
 
+# 10: adds per-PR `highlight_candidate` and `action_required`, read from the
+#     `release-note` and `release-note-action-required` labels, with
+#     `manual_override_highlight` and `manual_override_action_required`, and
+#     metadata.release_note_labels.
 # 6: adds metadata.reused_from_cache, recording how many PRs were served from
 #    the previous report instead of re-fetched.
 # 5: adds per-PR `files_truncated` and metadata.file_list_truncated, so a
@@ -37,7 +41,7 @@ __version__ = '0.16.3-beta'
 #    and descriptions are no longer truncated mid-sentence, so data written by
 #    <=0.5.0-beta is structurally readable but semantically stale. Version 3
 #    files still load (renderer ignores the legacy flag); re-fetch for accuracy.
-SCHEMA_VERSION = 9
+SCHEMA_VERSION = 10
 
 GIT_REF_PATTERN = re.compile(r'^[a-zA-Z0-9._/\-]+$')
 REPO_SLUG_PATTERN = re.compile(r'^[a-zA-Z0-9_.\-]+/[a-zA-Z0-9_.\-]+$')
@@ -1611,6 +1615,52 @@ def _categorize_by_labels(labels: list[str], repo: str = '') -> str | None:
     return sig_labels[0]
 
 
+# o3de/o3de's two release-notes labels. `release-note` nominates a change for
+# the Highlights; `release-note-action-required` marks a change that needs an
+# upgrade step from the reader. Both were dormant from early 2024 until the
+# 27.05.0 cycle asked SIGs to use them again (sig-release process, issue #29).
+# o3de-extras does not define them, so a repo without the labels simply yields
+# empty sets; nothing here assumes they exist.
+HIGHLIGHT_LABEL = 'release-note'
+ACTION_REQUIRED_LABEL = 'release-note-action-required'
+
+# The two overrides are tri-state: None defers to the label, True and False
+# both mean something, so every reader must test `is not None`, never truth.
+RELEASE_NOTE_OVERRIDE_FIELDS = (
+    ('highlight_candidate', 'manual_override_highlight'),
+    ('action_required', 'manual_override_action_required'),
+)
+
+
+def derive_release_note_flags(pr_data: dict[str, Any]) -> tuple[bool, bool]:
+    """(highlight_candidate, action_required) as the PR's labels say."""
+    labels = set(pr_data.get('labels') or [])
+    return HIGHLIGHT_LABEL in labels, ACTION_REQUIRED_LABEL in labels
+
+
+def _effective_release_note_flag(pr_data: dict[str, Any], field: str, override: str,
+                                 index: int) -> bool:
+    value = pr_data.get(override)
+    if value is not None:
+        return bool(value)
+    if field in pr_data and pr_data[field] is not None:
+        return bool(pr_data[field])
+    # JSON written before schema 10 has labels but no derived field.
+    return derive_release_note_flags(pr_data)[index]
+
+
+def is_highlight_candidate(pr_data: dict[str, Any]) -> bool:
+    """True when a SIG nominated the PR for the Highlights, by label or by hand."""
+    return _effective_release_note_flag(pr_data, 'highlight_candidate',
+                                        'manual_override_highlight', 0)
+
+
+def is_action_required(pr_data: dict[str, Any]) -> bool:
+    """True when the PR needs an upgrade step from the reader, by label or by hand."""
+    return _effective_release_note_flag(pr_data, 'action_required',
+                                        'manual_override_action_required', 1)
+
+
 def _title_keyword_counts(title: str) -> dict[str, int]:
     title_lower = f' {title.lower()} '
     counts: dict[str, int] = {}
@@ -2056,6 +2106,79 @@ def _extract_first_paragraph(body: str) -> str:
     return ' '.join(paragraph_lines)
 
 
+# A heading in the PR body that introduces the text users need when they
+# upgrade. Markdown headings (`## Breaking Changes`) and bold-only lines
+# (`**Upgrade notes:**`) both count; the section runs to the next heading.
+UPGRADE_NOTES_HEADING_PATTERN = re.compile(
+    r'^(?:breaking\s+changes?|upgrade\s+notes?|migration(?:\s+(?:notes?|guide|steps))?)\b',
+    re.IGNORECASE,
+)
+MARKDOWN_HEADING_PATTERN = re.compile(r'^#{1,6}\s+(.*?)\s*#*\s*$')
+BOLD_LINE_HEADING_PATTERN = re.compile(r'^\*\*(.+?)\*\*:?\s*$')
+HTML_COMMENT_PATTERN = re.compile(r'<!--.*?-->', re.S)
+MAX_UPGRADE_NOTES_CHARS = 4000
+UPGRADE_NOTES_TRUNCATED_MARKER = '<!-- TODO: upgrade notes truncated; see the pull request -->'
+UPGRADE_NOTES_TODO_MARKER = '<!-- TODO: upgrade steps -->'
+
+
+def _heading_text(line: str) -> str | None:
+    stripped = line.strip()
+    match = MARKDOWN_HEADING_PATTERN.match(stripped)
+    if match:
+        return match.group(1).strip()
+    match = BOLD_LINE_HEADING_PATTERN.match(stripped)
+    if match:
+        return match.group(1).strip()
+    return None
+
+
+def extract_upgrade_notes(body: str) -> str:
+    """The PR body's own breaking-change text, or '' when it has none.
+
+    Takes the first section whose heading matches UPGRADE_NOTES_HEADING_PATTERN
+    and keeps it up to the next heading. HTML comments (PR template
+    instructions) and image lines are dropped; the markdown itself is kept,
+    since lists and code are what an upgrade note is made of, but tag-like `<`
+    is neutralised exactly as it is for titles. Capped at
+    MAX_UPGRADE_NOTES_CHARS with a visible marker.
+    """
+    if not body or not body.strip():
+        return ''
+    if len(body) > MAX_PR_BODY_BYTES:
+        body = body[:MAX_PR_BODY_BYTES]
+    body = HTML_COMMENT_PATTERN.sub('', body)
+
+    captured: list[str] = []
+    capturing = False
+    for line in body.split('\n'):
+        heading = _heading_text(line)
+        if heading is not None:
+            if capturing:
+                break
+            capturing = UPGRADE_NOTES_HEADING_PATTERN.match(heading) is not None
+            continue
+        if not capturing:
+            continue
+        if line.lstrip().startswith('!['):
+            continue
+        captured.append(line.rstrip())
+
+    while captured and not captured[0].strip():
+        captured.pop(0)
+    while captured and not captured[-1].strip():
+        captured.pop()
+    if not captured:
+        return ''
+
+    text = HTML_TAG_OPENER_PATTERN.sub('\\\\<', '\n'.join(captured))
+    if len(text) > MAX_UPGRADE_NOTES_CHARS:
+        cut = text.rfind('\n', 0, MAX_UPGRADE_NOTES_CHARS)
+        if cut <= 0:
+            cut = MAX_UPGRADE_NOTES_CHARS
+        text = text[:cut].rstrip() + '\n' + UPGRADE_NOTES_TRUNCATED_MARKER
+    return text
+
+
 def _format_pr_reference(repo_slug: str, pr_number: int, url: str = '') -> str:
     repo_name = repo_slug.split('/')[-1]
     label = f'{repo_name}#{pr_number}'
@@ -2085,8 +2208,21 @@ def apply_manual_overrides(pr_list: list[dict[str, Any]]) -> int:
         if description and pr.get('description') != description:
             pr['description'] = description
             changed = True
+        for field, override in RELEASE_NOTE_OVERRIDE_FIELDS:
+            value = pr.get(override)
+            if value is not None and pr.get(field) != bool(value):
+                pr[field] = bool(value)
+                changed = True
         adjusted += changed
     return adjusted
+
+
+def _has_manual_override(pr: dict[str, Any]) -> bool:
+    return bool(
+        pr.get('manual_override_sig') or pr.get('manual_override_description')
+        or pr.get('manual_override_exclude')
+        or any(pr.get(override) is not None for _, override in RELEASE_NOTE_OVERRIDE_FIELDS)
+    )
 
 
 def merge_with_existing(
@@ -2119,12 +2255,17 @@ def merge_with_existing(
                 pr['manual_override_description'] = existing['manual_override_description']
             if existing.get('manual_override_exclude'):
                 pr['manual_override_exclude'] = existing['manual_override_exclude']
+            for field, override in RELEASE_NOTE_OVERRIDE_FIELDS:
+                # False is a decision too (a label the curator rejected), so
+                # only None means "no override".
+                if existing.get(override) is not None:
+                    pr[override] = bool(existing[override])
+                    pr[field] = bool(existing[override])
         merged.append(pr)
 
     dropped_without_overrides = 0
     for pr in existing_by_key.values():
-        if (pr.get('manual_override_sig') or pr.get('manual_override_description')
-                or pr.get('manual_override_exclude')):
+        if _has_manual_override(pr):
             merged.append(pr)
         else:
             dropped_without_overrides += 1
@@ -2162,6 +2303,8 @@ def _build_summary_prompt(
         include_uncategorized=False,
         include_release_machinery=include_release_machinery,
     )
+    requested: list[str] = []
+    action_required: list[str] = []
     for pr, reason in zip(pr_list, reasons, strict=True):
         if reason is not None:
             continue
@@ -2170,6 +2313,11 @@ def _build_summary_prompt(
             continue
         display = SIG_DISPLAY_NAMES.get(sig, sig)
         by_sig.setdefault(display, []).append(pr.get('title', ''))
+        label = f"{pr.get('repo', '').split('/')[-1]}#{pr.get('number', 0)}"
+        if is_highlight_candidate(pr):
+            requested.append(f"  - {pr.get('title', '')} ({label})\n")
+        if is_action_required(pr):
+            action_required.append(f"  - {pr.get('title', '')} ({label})\n")
 
     sig_summary = ''
     for sig in sorted(by_sig):
@@ -2188,6 +2336,20 @@ def _build_summary_prompt(
             f'\nAdditional guidance from the release manager:\n'
             f'{hint}\n\n'
             f'Incorporate this guidance into the narrative where appropriate.\n'
+        )
+    # Label-nominated call-outs ride alongside the model's own picks. They are
+    # what a SIG asked to have mentioned, not a whitelist: the model may still
+    # highlight anything else in the list.
+    if requested:
+        hint_section += (
+            f'\nThe SIGs asked for these changes to be called out in the highlights. '
+            f'Mention each of them; they are requested call-outs, not the only '
+            f'highlights allowed:\n{"".join(requested)}'
+        )
+    if action_required:
+        hint_section += (
+            f'\nThese changes require action from users upgrading from the previous '
+            f'release and must be mentioned:\n{"".join(action_required)}'
         )
 
     return (
@@ -2656,6 +2818,7 @@ def render_markdown(
         lines.append('<!-- TODO: Write a narrative summary of the release highlights -->')
 
     lines.append('')
+    lines.extend(_render_breaking_changes(pr_list, reasons))
     lines.append(FULL_LIST_HEADING)
     lines.append('')
 
@@ -2688,6 +2851,96 @@ def render_markdown(
         lines.append('')
 
     return '\n'.join(lines) + '\n'
+
+
+def _render_breaking_changes(
+    pr_list: list[dict[str, Any]],
+    reasons: list[str | None],
+) -> list[str]:
+    """The 'Breaking changes and upgrade notes' section, or [] when no rendered
+    PR requires action.
+
+    Each entry is the PR's one-line description and link, then the body's own
+    upgrade text nested under it, or a TODO marker when the body has none so
+    the gap is visible to the reviewer rather than silently empty. Membership
+    follows the same `reasons` the per-SIG list uses: a PR filtered out of the
+    report is not resurrected here, and `log_release_note_labels()` warns about
+    it instead.
+    """
+    entries = [pr for pr, reason in zip(pr_list, reasons, strict=True)
+               if reason is None and is_action_required(pr)]
+    if not entries:
+        return []
+    entries.sort(key=lambda p: (p.get('repo', ''), p.get('number', 0)))
+    lines = [BREAKING_CHANGES_HEADING, '']
+    for pr in entries:
+        desc = pr.get('description', '') or _sanitize_pr_title_for_markdown(pr.get('title', ''))
+        ref = _format_pr_reference(pr.get('repo', ''), pr.get('number', 0), pr.get('url', ''))
+        lines.append(f'- {desc} {ref}')
+        notes = extract_upgrade_notes(pr.get('body', '') or '')
+        if notes:
+            lines.append('')
+            lines.extend(f'  {text}' if text else '' for text in notes.split('\n'))
+        else:
+            lines.append(f'  {UPGRADE_NOTES_TODO_MARKER}')
+        lines.append('')
+    return lines
+
+
+def summarize_release_note_labels(
+    pr_list: list[dict[str, Any]],
+    reasons: list[str | None] | None = None,
+) -> dict[str, Any]:
+    """Count the release-note labels so the cycle's label-use numbers come from
+    the tool rather than a hand search.
+
+    `labelled` counts the labels as GitHub has them, `effective` counts what the
+    report acts on after manual overrides, and `manual_overrides` is how many
+    PRs an override moved away from its label. With `reasons`, also lists the
+    action-required PRs that the filter chain left out of the report.
+    """
+    summary: dict[str, Any] = {
+        'labelled': {HIGHLIGHT_LABEL: 0, ACTION_REQUIRED_LABEL: 0},
+        'effective': {'highlight_candidates': 0, 'action_required': 0},
+        'manual_overrides': 0,
+        'action_required_not_rendered': [],
+    }
+    for index, pr in enumerate(pr_list):
+        by_label = derive_release_note_flags(pr)
+        if by_label[0]:
+            summary['labelled'][HIGHLIGHT_LABEL] += 1
+        if by_label[1]:
+            summary['labelled'][ACTION_REQUIRED_LABEL] += 1
+        effective = (is_highlight_candidate(pr), is_action_required(pr))
+        if effective[0]:
+            summary['effective']['highlight_candidates'] += 1
+        if effective[1]:
+            summary['effective']['action_required'] += 1
+        if effective != by_label:
+            summary['manual_overrides'] += 1
+        if effective[1] and reasons is not None and reasons[index] is not None:
+            summary['action_required_not_rendered'].append(
+                f"{pr.get('repo', '')}#{pr.get('number', 0)} ({reasons[index]})")
+    return summary
+
+
+def log_release_note_labels(summary: dict[str, Any]) -> None:
+    logger.info(
+        'Release-note labels: %s=%d, %s=%d; manual overrides=%d; '
+        'effective: highlight candidates=%d, action required=%d',
+        HIGHLIGHT_LABEL, summary['labelled'][HIGHLIGHT_LABEL],
+        ACTION_REQUIRED_LABEL, summary['labelled'][ACTION_REQUIRED_LABEL],
+        summary['manual_overrides'],
+        summary['effective']['highlight_candidates'],
+        summary['effective']['action_required'],
+    )
+    missing = summary.get('action_required_not_rendered') or []
+    if missing:
+        logger.warning(
+            '%d action-required PR(s) are not in the report, so their upgrade notes '
+            'are not rendered: %s',
+            len(missing), ', '.join(missing),
+        )
 
 
 # tempfile.mkstemp() creates files 0600. os.replace() preserves the temp file's
@@ -2735,6 +2988,7 @@ def write_json_atomic(data: dict[str, Any], path: pathlib.Path) -> None:
 
 
 FULL_LIST_HEADING = '# Full list of changes'
+BREAKING_CHANGES_HEADING = '# Breaking changes and upgrade notes'
 MIN_READABILITY_WORDS = 10
 
 _MD_FENCED_CODE = re.compile(r'```.*?```', re.S)
@@ -2977,6 +3231,7 @@ def rederive_pr_fields(
     pr['flags'] = detect_pr_flags(pr)
     pr['release_machinery'] = is_release_machinery(pr)
     pr['files_truncated'] = files_possibly_truncated(pr)
+    pr['highlight_candidate'], pr['action_required'] = derive_release_note_flags(pr)
     return pr
 
 
@@ -2990,9 +3245,12 @@ def _derive_fetched_fields(
     pr['description'] = _build_pr_description(pr.get('title', ''), pr.get('body', ''))
     pr['flags'] = detect_pr_flags(pr)
     pr['release_machinery'] = is_release_machinery(pr)
+    pr['highlight_candidate'], pr['action_required'] = derive_release_note_flags(pr)
     pr['manual_override_sig'] = None
     pr['manual_override_description'] = None
     pr['manual_override_exclude'] = None
+    pr['manual_override_highlight'] = None
+    pr['manual_override_action_required'] = None
     return pr
 
 
@@ -3333,6 +3591,12 @@ def _run_fetch(args: argparse.Namespace) -> int:
         'categorization_summary': cat_counts,
         'release_machinery_count': machinery_count,
     }
+    label_summary = summarize_release_note_labels(merged)
+    metadata['release_note_labels'] = {
+        'labelled': label_summary['labelled'],
+        'effective': label_summary['effective'],
+        'manual_overrides': label_summary['manual_overrides'],
+    }
     # GitHub caps the files connection at FILES_PAGE_SIZE, so a large PR's file
     # list may be partial. That only changes an outcome when the file heuristic
     # actually decided the SIG, which is the subset worth a curator's attention.
@@ -3408,6 +3672,7 @@ def _run_fetch(args: argparse.Namespace) -> int:
             'Release machinery: %d PR(s) flagged (e.g. version bumps, point-release wrappers)',
             machinery_count,
         )
+    log_release_note_labels(label_summary)
 
     # Feature #1: point-release audit sidecar. Only runs when from-ref is a
     # point-release tag with a known predecessor sibling.
@@ -3822,6 +4087,16 @@ def _run_render(args: argparse.Namespace) -> int:
         include_release_machinery=include_release_machinery,
         include_duplicates=include_duplicates,
         include_manual_excludes=include_manual_excludes,
+    ))
+    log_release_note_labels(summarize_release_note_labels(
+        data['pull_requests'],
+        classify_reasons(
+            data['pull_requests'],
+            include_uncategorized=args.include_uncategorized,
+            include_release_machinery=include_release_machinery,
+            include_duplicates=include_duplicates,
+            include_manual_excludes=include_manual_excludes,
+        ),
     ))
 
     readability = readability_report(content, has_narrative=bool(summary))

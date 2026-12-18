@@ -231,6 +231,34 @@ Excluded 17 PR(s) from the report: cherry-pick=12, release_machinery=1, uncatego
   on whether the two really were one change. `--include-duplicates` renders all
   of them if you disagree.
 
+## 4b. Read the release-note label line
+
+Two o3de/o3de labels feed the notes directly, and the line after the
+reconciliation counts them:
+
+```
+Release-note labels: release-note=4, release-note-action-required=1; manual overrides=0; effective: highlight candidates=4, action required=1
+```
+
+- `release-note` nominates a change for the Highlights. The narrative prompt
+  lists every candidate as a requested call-out; with `--summary-file`, read
+  `highlight_candidate: true` entries in the JSON and make sure the narrative
+  covers them.
+- `release-note-action-required` marks a change that needs an upgrade step. It
+  produces the "Breaking changes and upgrade notes" section before the per-SIG
+  list. Search the rendered file for `TODO: upgrade steps`: each marker is a PR
+  whose body had no `Breaking Changes` / `Upgrade Notes` / `Migration` heading,
+  so ask the author for the text or write it from the PR.
+- A WARNING naming an action-required PR that is not in the report means its
+  upgrade notes are not rendered anywhere; decide whether the exclusion is right.
+
+A label that is missing or wrong is fixed on GitHub (the durable correction) or
+with `manual_override_highlight` / `manual_override_action_required` set to
+`true` or `false` in the JSON. The counts on this line are the label-use numbers
+to report to the SIGs during the cycle. `--reuse-existing` serves SIG-labelled
+PRs from the previous report, so a `release-note` label added to one of them
+mid-cycle shows up on the next full run.
+
 ## 4a. Read the readability line
 
 Directly after the reconciliation line:

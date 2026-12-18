@@ -1260,11 +1260,11 @@ class TestNormalizePrDataTruncation:
 
 
 class TestSchemaVersion:
-    def test_schema_version_is_9(self):
-        # 8 -> 9 when `manual_override_exclude` joined the per-PR record.
-        # Schema 8 files still load (load_existing_json accepts
-        # SCHEMA_VERSION and SCHEMA_VERSION - 1).
-        assert release_notes.SCHEMA_VERSION == 9
+    def test_schema_version_is_10(self):
+        # 9 -> 10 when `highlight_candidate`, `action_required` and their two
+        # manual overrides joined the per-PR record. Schema 9 files still load
+        # (load_existing_json accepts SCHEMA_VERSION and SCHEMA_VERSION - 1).
+        assert release_notes.SCHEMA_VERSION == 10
 
     def test_metadata_records_tool_version(self):
         assert release_notes.__version__.endswith('-beta')
@@ -2264,7 +2264,7 @@ class TestSbomIntegrity:
 
 class TestSchemaVersionProvenance:
     def test_schema_version_is_current(self):
-        assert release_notes.SCHEMA_VERSION == 9
+        assert release_notes.SCHEMA_VERSION == 10
 
     def test_previous_schema_still_loads(self, tmp_path):
         path = tmp_path / 'old.json'
@@ -4324,3 +4324,246 @@ class TestOverrideApply:
         prs = {p['number']: p for p in json.loads(path.read_text(encoding='utf-8'))['pull_requests']}
         assert prs[1]['manual_override_exclude'] is None
 
+
+
+class TestReleaseNoteFlags:
+    """`release-note` and `release-note-action-required` (issue #29)."""
+
+    def test_derived_from_labels(self):
+        pr = {'labels': ['sig/content', 'release-note', 'release-note-action-required']}
+        assert release_notes.derive_release_note_flags(pr) == (True, True)
+
+    def test_absent_labels_give_false(self):
+        assert release_notes.derive_release_note_flags({'labels': ['sig/build']}) == (False, False)
+        assert release_notes.derive_release_note_flags({}) == (False, False)
+
+    def test_repo_without_the_labels_is_unaffected(self):
+        # o3de-extras does not define either label; nothing may assume they exist.
+        pr = {'repo': 'o3de/o3de-extras', 'labels': ['sig/simulation']}
+        assert release_notes.is_highlight_candidate(pr) is False
+        assert release_notes.is_action_required(pr) is False
+
+    def test_fetched_fields_carry_flags_and_null_overrides(self):
+        pr = {'number': 1, 'repo': 'o3de/o3de', 'title': 'Add thing', 'body': '',
+              'labels': ['release-note'], 'files': []}
+        release_notes._derive_fetched_fields(pr)
+        assert pr['highlight_candidate'] is True
+        assert pr['action_required'] is False
+        assert pr['manual_override_highlight'] is None
+        assert pr['manual_override_action_required'] is None
+
+    def test_rederive_recomputes_from_cached_labels(self):
+        pr = {'number': 1, 'repo': 'o3de/o3de', 'title': 'Add thing', 'body': '',
+              'labels': ['release-note-action-required'], 'files': [],
+              'highlight_candidate': True, 'action_required': False}
+        release_notes.rederive_pr_fields(pr)
+        assert (pr['highlight_candidate'], pr['action_required']) == (False, True)
+
+    def test_pre_schema_10_entry_falls_back_to_labels(self):
+        # JSON written before the fields existed still answers from its labels.
+        pr = {'labels': ['release-note']}
+        assert release_notes.is_highlight_candidate(pr) is True
+        assert release_notes.is_action_required(pr) is False
+
+
+class TestReleaseNoteOverrides:
+    def test_override_true_flags_an_unlabelled_pr(self):
+        pr = {'labels': [], 'highlight_candidate': False, 'manual_override_highlight': True}
+        assert release_notes.apply_manual_overrides([pr]) == 1
+        assert pr['highlight_candidate'] is True
+        assert release_notes.is_highlight_candidate(pr) is True
+
+    def test_override_false_rejects_a_label(self):
+        pr = {'labels': ['release-note-action-required'], 'action_required': True,
+              'manual_override_action_required': False}
+        release_notes.apply_manual_overrides([pr])
+        assert pr['action_required'] is False
+        assert release_notes.is_action_required(pr) is False
+
+    def test_none_override_defers_to_label(self):
+        pr = {'labels': ['release-note'], 'highlight_candidate': True,
+              'manual_override_highlight': None}
+        assert release_notes.apply_manual_overrides([pr]) == 0
+        assert release_notes.is_highlight_candidate(pr) is True
+
+    def test_merge_preserves_both_overrides_including_false(self, tmp_path):
+        existing = {
+            'metadata': {'schema_version': release_notes.SCHEMA_VERSION},
+            'pull_requests': [{
+                'number': 1, 'repo': 'o3de/o3de',
+                'manual_override_highlight': True,
+                'manual_override_action_required': False,
+            }],
+        }
+        path = tmp_path / 'existing.json'
+        path.write_text(json.dumps(existing))
+        new = [{'number': 1, 'repo': 'o3de/o3de', 'labels': ['release-note-action-required'],
+                'highlight_candidate': False, 'action_required': True}]
+        merged = release_notes.merge_with_existing(new, path)
+        assert merged[0]['manual_override_highlight'] is True
+        assert merged[0]['manual_override_action_required'] is False
+        assert merged[0]['highlight_candidate'] is True
+        assert merged[0]['action_required'] is False
+
+    def test_merge_keeps_a_vanished_pr_that_only_has_a_flag_override(self, tmp_path):
+        existing = {
+            'metadata': {'schema_version': release_notes.SCHEMA_VERSION},
+            'pull_requests': [{
+                'number': 7, 'repo': 'o3de/o3de', 'manual_override_highlight': True,
+            }],
+        }
+        path = tmp_path / 'existing.json'
+        path.write_text(json.dumps(existing))
+        merged = release_notes.merge_with_existing([], path)
+        assert [p['number'] for p in merged] == [7]
+
+
+class TestExtractUpgradeNotes:
+    def test_takes_the_breaking_changes_section_until_the_next_heading(self):
+        body = ('## What does this PR do?\nUpgrade.\n\n## Breaking Changes\n'
+                '- Flag renamed.\n\nRegenerate imgui.ini.\n\n## How was this PR tested?\nBuilt.\n')
+        assert release_notes.extract_upgrade_notes(body) == '- Flag renamed.\n\nRegenerate imgui.ini.'
+
+    def test_heading_variants_and_case(self):
+        for heading in ('### upgrade notes:', '# Migration guide', '## Migration', '## Breaking change'):
+            body = f'{heading}\nDo the thing.\n## Testing\nok'
+            assert release_notes.extract_upgrade_notes(body) == 'Do the thing.', heading
+
+    def test_bold_line_counts_as_heading(self):
+        body = '**Upgrade notes:**\nRun the converter.\n\n**Testing**\nok'
+        assert release_notes.extract_upgrade_notes(body) == 'Run the converter.'
+
+    def test_no_matching_heading_gives_empty(self):
+        assert release_notes.extract_upgrade_notes('## What\nNothing breaking here.\n') == ''
+        assert release_notes.extract_upgrade_notes('') == ''
+
+    def test_empty_section_gives_empty(self):
+        assert release_notes.extract_upgrade_notes('## Breaking Changes\n\n## Tests\nok') == ''
+
+    def test_comments_and_images_are_dropped_and_tags_neutralised(self):
+        body = ('## Breaking Changes\n<!-- describe the change -->\n'
+                '![shot](https://x/y.png)\nA <img src=x onerror=1> and 64->32.\n')
+        assert release_notes.extract_upgrade_notes(body) == 'A \\<img src=x onerror=1> and 64->32.'
+
+    def test_long_section_is_capped_with_a_visible_marker(self):
+        body = '## Breaking Changes\n' + ('line of upgrade text\n' * 400)
+        result = release_notes.extract_upgrade_notes(body)
+        assert len(result) <= release_notes.MAX_UPGRADE_NOTES_CHARS + len(
+            release_notes.UPGRADE_NOTES_TRUNCATED_MARKER) + 1
+        assert result.endswith(release_notes.UPGRADE_NOTES_TRUNCATED_MARKER)
+
+
+class TestBreakingChangesSection:
+    def _pr(self, number, body='', **extra):
+        pr = {
+            'number': number, 'repo': 'o3de/o3de', 'title': f'Change {number}',
+            'sig_category': 'sig/core', 'categorization_source': 'label',
+            'description': f'Change {number}.', 'flags': [], 'labels': [], 'body': body,
+        }
+        pr.update(extra)
+        return pr
+
+    def test_section_precedes_the_full_list_with_body_text(self):
+        prs = [self._pr(1, '## Breaking Changes\nRename your flags.\n',
+                        labels=['release-note-action-required'], action_required=True),
+               self._pr(2)]
+        out = release_notes.render_markdown(prs, '27.05.0')
+        section = out.index(release_notes.BREAKING_CHANGES_HEADING)
+        assert section < out.index(release_notes.FULL_LIST_HEADING)
+        assert '- Change 1. [o3de#1](https://github.com/o3de/o3de/pull/1)\n\n  Rename your flags.' in out
+        assert release_notes.UPGRADE_NOTES_TODO_MARKER not in out
+
+    def test_todo_marker_when_the_body_has_no_upgrade_text(self):
+        prs = [self._pr(1, 'Just a description.', action_required=True)]
+        out = release_notes.render_markdown(prs, '27.05.0')
+        assert f'[o3de#1](https://github.com/o3de/o3de/pull/1)\n  {release_notes.UPGRADE_NOTES_TODO_MARKER}' in out
+
+    def test_entry_still_appears_in_its_sig_list(self):
+        prs = [self._pr(1, action_required=True)]
+        out = release_notes.render_markdown(prs, '27.05.0')
+        assert out.count('[o3de#1](https://github.com/o3de/o3de/pull/1)') == 2
+
+    def test_no_action_required_means_no_section_and_identical_output(self):
+        plain = [self._pr(1), self._pr(2)]
+        with_fields = [self._pr(1, action_required=False, highlight_candidate=True,
+                                manual_override_action_required=None),
+                       self._pr(2, action_required=False)]
+        assert release_notes.render_markdown(plain, '1.0') == release_notes.render_markdown(with_fields, '1.0')
+        assert release_notes.BREAKING_CHANGES_HEADING not in release_notes.render_markdown(plain, '1.0')
+
+    def test_filtered_pr_is_not_resurrected(self):
+        prs = [self._pr(1, action_required=True, flags=['cherry-pick'])]
+        assert release_notes.BREAKING_CHANGES_HEADING not in release_notes.render_markdown(prs, '1.0')
+
+    def test_override_false_removes_a_labelled_pr_from_the_section(self):
+        prs = [self._pr(1, labels=['release-note-action-required'], action_required=True,
+                        manual_override_action_required=False)]
+        assert release_notes.BREAKING_CHANGES_HEADING not in release_notes.render_markdown(prs, '1.0')
+
+    def test_entries_sorted_by_repo_then_number(self):
+        prs = [self._pr(20, action_required=True),
+               self._pr(3, action_required=True),
+               self._pr(9, action_required=True, repo='o3de/o3de-extras')]
+        out = release_notes.render_markdown(prs, '1.0')
+        head = out[:out.index(release_notes.FULL_LIST_HEADING)]
+        assert head.index('[o3de#3]') < head.index('[o3de#20]') < head.index('[o3de-extras#9]')
+
+
+class TestSummaryPromptReleaseNoteLabels:
+    def test_candidates_are_listed_as_requested_call_outs(self):
+        prs = [{'title': 'Big feature', 'number': 4, 'repo': 'o3de/o3de',
+                'sig_category': 'sig/core', 'flags': [], 'highlight_candidate': True},
+               {'title': 'Small fix', 'number': 5, 'repo': 'o3de/o3de',
+                'sig_category': 'sig/core', 'flags': []}]
+        prompt = release_notes._build_summary_prompt(prs, '27.05.0')
+        assert 'requested call-outs' in prompt
+        assert '  - Big feature (o3de#4)' in prompt
+        assert '  - Small fix (o3de#5)' not in prompt
+
+    def test_action_required_is_listed(self):
+        prs = [{'title': 'Rename API', 'number': 6, 'repo': 'o3de/o3de',
+                'sig_category': 'sig/core', 'flags': [], 'labels': ['release-note-action-required']}]
+        prompt = release_notes._build_summary_prompt(prs, '27.05.0')
+        assert 'require action from users upgrading' in prompt
+        assert '  - Rename API (o3de#6)' in prompt
+
+    def test_no_labels_no_extra_sections(self):
+        prs = [{'title': 'Fix cmake', 'sig_category': 'sig/build', 'flags': []}]
+        prompt = release_notes._build_summary_prompt(prs, '1.0')
+        assert 'requested call-outs' not in prompt
+        assert 'require action' not in prompt
+
+    def test_filtered_candidate_is_not_offered(self):
+        prs = [{'title': 'Picked', 'number': 1, 'repo': 'o3de/o3de', 'sig_category': 'sig/core',
+                'flags': ['cherry-pick'], 'highlight_candidate': True}]
+        assert 'requested call-outs' not in release_notes._build_summary_prompt(prs, '1.0')
+
+
+class TestReleaseNoteLabelSummary:
+    def test_counts_labelled_effective_and_overrides(self):
+        prs = [
+            {'labels': ['release-note']},
+            {'labels': ['release-note'], 'manual_override_highlight': False},
+            {'labels': [], 'manual_override_action_required': True},
+            {'labels': ['release-note-action-required']},
+        ]
+        s = release_notes.summarize_release_note_labels(prs)
+        assert s['labelled'] == {'release-note': 2, 'release-note-action-required': 1}
+        assert s['effective'] == {'highlight_candidates': 1, 'action_required': 2}
+        assert s['manual_overrides'] == 2
+        assert s['action_required_not_rendered'] == []
+
+    def test_unlabelled_repo_gives_zero_counts(self):
+        s = release_notes.summarize_release_note_labels([{'labels': ['sig/simulation']}])
+        assert s['labelled'] == {'release-note': 0, 'release-note-action-required': 0}
+        assert s['manual_overrides'] == 0
+
+    def test_action_required_pr_left_out_of_the_report_is_named(self, caplog):
+        prs = [{'repo': 'o3de/o3de', 'number': 5, 'labels': ['release-note-action-required']}]
+        s = release_notes.summarize_release_note_labels(prs, ['cherry-pick'])
+        assert s['action_required_not_rendered'] == ['o3de/o3de#5 (cherry-pick)']
+        with caplog.at_level(logging.INFO, logger='o3de.release_notes'):
+            release_notes.log_release_note_labels(s)
+        assert 'release-note-action-required=1' in caplog.text
+        assert 'o3de/o3de#5 (cherry-pick)' in caplog.text
+        assert any(r.levelno == logging.WARNING for r in caplog.records)

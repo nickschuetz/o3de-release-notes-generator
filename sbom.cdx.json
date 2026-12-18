@@ -4,7 +4,7 @@
   "specVersion": "1.5",
   "version": 1,
   "metadata": {
-    "timestamp": "2026-10-23T11:56:47.709535+00:00",
+    "timestamp": "2026-12-18T14:17:45.483232+00:00",
     "tools": {
       "components": [
         {
@@ -19,7 +19,7 @@
       "type": "application",
       "bom-ref": "o3de_release_notes_generator",
       "name": "o3de_release_notes_generator",
-      "version": "0.16.3-beta",
+      "version": "0.17.0-beta",
       "description": "Generates O3DE release notes from merged pull requests",
       "licenses": [
         {
@@ -372,7 +372,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "09d45d74a1ecffe45c4c2965025590bd3153cce2d156711cc4f9e09368f78979"
+          "content": "4c435a52d64484585f8f0ba5099b9641ec97c14701cb16a08f379885661f9468"
         }
       ]
     },
@@ -383,7 +383,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "5882bbded7fbe20ad1e205d6849e1d309531f8ad6f6e5944ec7145ca8e3759f5"
+          "content": "bf8a74396b324a6d86f8c55e58cb2582e6422f8fff14a6b22f52aa6c6fc984ba"
         }
       ]
     },
@@ -394,7 +394,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "f38159cf87a0ad2fc2687ef2ae92cece7b2b4995d11484284d09412b9f586d58"
+          "content": "cb7f7af7bfb22b502adc9d9a1710760e0d7105db04134a3b1907feb7a1364cbe"
         }
       ]
     }
@@ -430,5 +430,5 @@
       ]
     }
   ],
-  "serialNumber": "urn:uuid:cc7a7d2c-870b-4fe0-aea5-ae9b57b15501"
+  "serialNumber": "urn:uuid:ffe17813-a7b2-4f98-a3ec-9a6641326597"
 }

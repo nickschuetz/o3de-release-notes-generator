@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.17.0-beta] - 2026-12-18
+
+### Added
+- **The `release-note` and `release-note-action-required` labels are honoured** (issue #29). Each PR entry gains `highlight_candidate` and `action_required`, read from the labels on every fetch, with tri-state `manual_override_highlight` and `manual_override_action_required` (`null` defers to the label; `true` and `false` are both preserved on re-runs). Highlight candidates are offered to the narrative prompt as requested call-outs alongside the model's own picks. A "Breaking changes and upgrade notes" section is rendered before the per-SIG list when any rendered PR requires action, with the body text under a Breaking Changes / Upgrade Notes / Migration heading (markdown or bold-line, case-insensitive; HTML comments and images dropped, tag openers neutralised, capped at 4,000 characters) or a `<!-- TODO: upgrade steps -->` marker. Every run logs the per-label counts, the override count and the effective counts, and warns about action-required PRs the filter chain left out; `metadata.release_note_labels` records the same. Repositories without the labels (o3de-extras) produce the same report as before. Schema 9 -> 10; schema 9 files still load.
+- 32 new tests (570 -> 602).
+
 ## [0.16.3-beta] - 2026-10-23
 
 ### Changed
